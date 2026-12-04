@@ -91,13 +91,17 @@ public final class PinballTable {
 
     /** Builds the (purely visual) flat ice table the simulation runs above. */
     public static void generate(InstanceContainer instance) {
+        int floorY = ORIGIN_Y - 1;
+        int airY = ORIGIN_Y;
         instance.setGenerator(unit -> {
             var start = unit.absoluteStart();
             var size = unit.size();
             for (int x = 0; x < size.blockX(); x++) {
                 for (int z = 0; z < size.blockZ(); z++) {
-                    unit.modifier().setBlock(start.add(x, -1, z), Block.PACKED_ICE);
-                    unit.modifier().setBlock(start.add(x, 0, z), Block.AIR);
+                    int worldX = start.blockX() + x;
+                    int worldZ = start.blockZ() + z;
+                    unit.modifier().setBlock(worldX, floorY, worldZ, Block.PACKED_ICE);
+                    unit.modifier().setBlock(worldX, airY, worldZ, Block.AIR);
                 }
             }
         });
