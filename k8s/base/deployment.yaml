@@ -26,6 +26,9 @@ spec:
           ports:
             - containerPort: 25565
               protocol: TCP
+          env:
+            - name: ENVIRONMENT
+              value: "DEVELOPMENT"
           resources:
             requests:
               cpu: 100m
