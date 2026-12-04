@@ -7,11 +7,19 @@ and collisions with walls/bumpers/flippers change its momentum, never decay.
 
 ## Design recap
 
-- Single player type: everyone just left/right clicks their bound flipper.
-  No classes, no PvP, no inventory.
+- Lobby → per-table instancing: `TableManager` seats each connecting player
+  at a table with a free flipper slot (capacity 2), spinning up a brand new
+  `Instance` + `PinballGame` whenever every existing table is full, and
+  tearing a table's instance down once both its players have left. Several
+  groups can play simultaneously, fully isolated from each other.
+- Flipper ownership: the first player at a table owns BOTH flippers (full
+  solo control). A second, distinct player joining takes the right flipper,
+  splitting it into 2-player co-op; if either leaves, the remaining player
+  is promoted back to owning both. Left-click always targets the left
+  flipper, right-click the right one - but only fires if you own that side.
 - Camera is locked: players spawn in spectator mode riding an invisible
-  `item_display` entity (`CameraRig`), giving a fixed top-down view of the
-  whole table. Swap that entity's position/rotation later for a second angle.
+  `item_display` entity (`CameraRig`), giving a fixed top-down view of
+  their table. Swap that entity's position/rotation later for a second angle.
 - Ball is a `block_display` entity (`Ball`) with manually integrated
   velocity (`vx`, `vz`). No real MC gravity — `PinballTable.GOAL_GRAVITY` is
   added to `vz` every tick instead, pulling the ball toward the drain.
@@ -26,13 +34,18 @@ and collisions with walls/bumpers/flippers change its momentum, never decay.
 - `pinball/PinballTable.java` — all tunable geometry/physics constants + the
   flat ice-floor world generator.
 - `pinball/Ball.java` — the ball entity + its per-tick physics/collision.
-- `pinball/Bumper.java`, `pinball/Flipper.java` — table elements.
-- `pinball/PinballGame.java` — score/lives/sidebar/game loop for one table.
+- `pinball/Bumper.java`, `pinball/Flipper.java`, `pinball/FlipperVisual.java`
+  — table elements (visuals are a rotating `block_display` paddle).
+- `pinball/PinballGame.java` — one table: score/lives/sidebar/flipper
+  ownership for its (up to 2) players.
+- `pinball/TableManager.java` — the lobby: assigns players to a table with a
+  free slot, creates/destroys table instances on demand.
 - `pinball/CameraRig.java` — spectator + passenger camera lock helper.
-- `module/impl/PinballModule.java` — wires it all into the server: creates
-  the instance, spawns players onto the camera rig, binds left-click
-  (`PlayerHandAnimationEvent`) to the left flipper and right-click
-  (`PlayerUseItemEvent`, needs an item in hand) to the right flipper.
+- `module/impl/PinballModule.java` — wires it all into the server: routes
+  each connecting player through `TableManager`, spawns their camera rig in
+  whichever instance they landed in, and routes left-click
+  (`PlayerHandAnimationEvent`) / right-click (`PlayerUseItemEvent`, needs an
+  item in hand) to their owned flipper.
 
 ## Build & run
 
