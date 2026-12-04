@@ -75,6 +75,11 @@ public class PinballModule extends Module {
             // Give a dummy item so right-click reliably fires PlayerUseItemEvent.
             player.setItemInMainHand(ItemStack.of(Material.STICK));
 
+            // Scoreboard/chat packets are PLAY-state only - safe to send
+            // now, but not during AsyncPlayerConfigurationEvent (see
+            // PinballGame.addPlayer's javadoc).
+            table.onPlayerReady(player);
+
             Entity rig = CameraRig.spawn(table.instance(), CAMERA_POS);
             cameraRigs.put(player.getUuid(), rig);
             CameraRig.attach(player, rig);

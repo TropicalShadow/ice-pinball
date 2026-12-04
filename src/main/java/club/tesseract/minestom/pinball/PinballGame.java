@@ -80,6 +80,13 @@ public class PinballGame {
     /**
      * Adds a player to this table, assigning flipper ownership. Call only
      * when {@link #isFull()} is false.
+     * <p>
+     * Deliberately sends no packets: this runs during
+     * {@code AsyncPlayerConfigurationEvent}, while the connection is still
+     * in the SERVER_CONFIGURATION protocol state, which rejects PLAY-state
+     * packets like the scoreboard sidebar and chat messages (Minestom
+     * throws {@code IllegalStateException}). Call {@link #onPlayerReady}
+     * once the player has actually reached PLAY state instead.
      */
     public void addPlayer(Player player) {
         if (leftOwner == null) {
@@ -90,6 +97,14 @@ public class PinballGame {
         } else {
             throw new IllegalStateException("Table is already full");
         }
+    }
+
+    /**
+     * Call once {@code player} has reached PLAY state (on
+     * {@code PlayerSpawnEvent}) to add them as a sidebar viewer and
+     * announce flipper ownership - both involve PLAY-state-only packets.
+     */
+    public void onPlayerReady(Player player) {
         sidebar.addViewer(player);
         broadcastOwners();
     }
