@@ -6,6 +6,8 @@ import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.metadata.display.BlockDisplayMeta;
 import net.minestom.server.instance.block.Block;
 
+import java.util.concurrent.ThreadLocalRandom;
+
 /**
  * The pinball itself: a {@code block_display} entity with zero-friction
  * physics driven entirely by us. Nothing ever decays its velocity on its
@@ -20,6 +22,9 @@ import net.minestom.server.instance.block.Block;
  */
 public class Ball extends NoPhysicsEntity {
 
+    /** Scaled down from a full block so it reads as a ball, not a cube. */
+    private static final Vec BALL_SCALE = new Vec(0.45, 0.45, 0.45);
+
     private double vx;
     private double vz;
     private double localX;
@@ -28,7 +33,15 @@ public class Ball extends NoPhysicsEntity {
     public Ball() {
         super(EntityType.BLOCK_DISPLAY);
         BlockDisplayMeta meta = (BlockDisplayMeta) getEntityMeta();
-        meta.setBlockState(Block.ICE);
+        // Bright saturated red against the pale packed-ice floor/walls -
+        // Block.ICE (the original choice) was nearly invisible, barely
+        // distinguishable in color/brightness from the floor it rolls on.
+        meta.setBlockState(Block.REDSTONE_BLOCK);
+        meta.setScale(BALL_SCALE);
+        // Center the scaled-down cube on its position instead of leaving
+        // it anchored at a corner.
+        meta.setTranslation(new Vec(-BALL_SCALE.x() / 2.0, -BALL_SCALE.y() / 2.0, -BALL_SCALE.z() / 2.0));
+        setGlowing(true); // outline always visible even if lighting is uneven
     }
 
     /** Places the ball at the given table-local coordinates (see {@link PinballTable}). */
@@ -39,7 +52,13 @@ public class Ball extends NoPhysicsEntity {
     }
 
     public void launchFromPlunger() {
-        this.vx = 0;
+        // A perfectly zero vx, combined with the dead-center bumper at
+        // x=0, is a stable degenerate case: every bounce off that bumper
+        // (and the top wall) stays exactly symmetric, so vx never leaves
+        // zero and the ball oscillates straight up/down the Z axis
+        // forever instead of ever spreading across the table. A tiny
+        // random nudge breaks that symmetry on every launch.
+        this.vx = ThreadLocalRandom.current().nextDouble(-0.08, 0.08);
         this.vz = PinballTable.PLUNGER_LAUNCH_VZ;
     }
 
@@ -112,6 +131,10 @@ public class Ball extends NoPhysicsEntity {
                 double dot = vx * nx + vz * nz;
                 vx = (vx - 2 * dot * nx) * PinballTable.BUMPER_BOOST;
                 vz = (vz - 2 * dot * nz) * PinballTable.BUMPER_BOOST;
+                // Tiny jitter so a dead-center hit can't re-settle into
+                // the same vx=0 symmetric trap launchFromPlunger() guards
+                // against (e.g. bouncing between two symmetric bumpers).
+                vx += ThreadLocalRandom.current().nextDouble(-0.015, 0.015);
                 game.addScore(bumper.value());
                 game.onBumperHit(bumper);
             }
