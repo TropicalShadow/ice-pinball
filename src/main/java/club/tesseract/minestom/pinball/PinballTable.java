@@ -99,7 +99,12 @@ public final class PinballTable {
         return new Pos(ORIGIN_X + x, BALL_Y, ORIGIN_Z + z);
     }
 
-    /** Builds the (purely visual) flat ice table the simulation runs above. */
+    /** Wall height: 2 blocks, bracketing the ball's flight height (airY + 1.5). */
+    public static final int WALL_HEIGHT = 2;
+    /** Bumpers render as short glowing posts this tall. */
+    public static final int BUMPER_HEIGHT = 1;
+
+    /** Builds the Ice Pinball table: floor, side/top rail walls, and bumper posts. */
     public static void generate(InstanceContainer instance) {
         // Real light computation (proper sky/block light propagation,
         // relight()-able) instead of the default DynamicChunk, which
@@ -109,6 +114,15 @@ public final class PinballTable {
 
         int floorY = ORIGIN_Y - 1;
         int airY = ORIGIN_Y;
+        // One block outside the collision bound, so the ball's physics
+        // boundary (MIN_X/MAX_X/TOP_Z) sits right against the visible
+        // rail instead of clipping into it.
+        int wallMinX = (int) Math.floor(MIN_X) - 1;
+        int wallMaxX = (int) Math.ceil(MAX_X) + 1;
+        int wallTopZ = (int) Math.floor(TOP_Z) - 1;
+        int wallBottomZ = (int) Math.ceil(DRAIN_Z) + 1; // rails run a bit past the drain too
+        List<Bumper> bumpers = bumpers();
+
         instance.setGenerator(unit -> {
             var start = unit.absoluteStart();
             var size = unit.size();
@@ -118,6 +132,25 @@ public final class PinballTable {
                     int worldZ = start.blockZ() + z;
                     unit.modifier().setBlock(worldX, floorY, worldZ, Block.PACKED_ICE);
                     unit.modifier().setBlock(worldX, airY, worldZ, Block.AIR);
+
+                    boolean onSideWall = (worldX == wallMinX || worldX == wallMaxX)
+                            && worldZ >= wallTopZ && worldZ <= wallBottomZ;
+                    boolean onTopWall = worldZ == wallTopZ && worldX >= wallMinX && worldX <= wallMaxX;
+                    if (onSideWall || onTopWall) {
+                        for (int h = 0; h < WALL_HEIGHT; h++) {
+                            unit.modifier().setBlock(worldX, airY + h, worldZ, Block.LIGHT_BLUE_STAINED_GLASS);
+                        }
+                    }
+
+                    for (Bumper bumper : bumpers) {
+                        double dx = worldX - bumper.x();
+                        double dz = worldZ - bumper.z();
+                        if (Math.hypot(dx, dz) <= bumper.radius()) {
+                            for (int h = 0; h < BUMPER_HEIGHT; h++) {
+                                unit.modifier().setBlock(worldX, airY + h, worldZ, Block.SEA_LANTERN);
+                            }
+                        }
+                    }
                 }
             }
         });

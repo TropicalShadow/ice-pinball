@@ -46,10 +46,17 @@ public class FlipperVisual {
         BlockDisplayMeta meta = (BlockDisplayMeta) entity.getEntityMeta();
         meta.setBlockState(flipper.side() == Flipper.Side.LEFT ? Block.RED_CONCRETE : Block.BLUE_CONCRETE);
         meta.setScale(PADDLE_SCALE);
-        // Shift the unit cube so it extends outward from the pivot (its local
-        // origin) instead of being centered on it - that's what makes
-        // rotating "about the pivot" look like a flipper swing, not a spin.
-        meta.setTranslation(new Vec(0, 0, -PADDLE_SCALE.z() / 2.0));
+        // Shift the unit cube so it extends outward from the pivot (its
+        // local origin) along its LONG axis (X, 2.6 wide) instead of being
+        // centered on it - that's what makes rotating "about the pivot"
+        // look like a flipper swing, not a spin in place. The direction
+        // must mirror by side: each pivot sits at the OUTER wall (left at
+        // x=-4, right at x=+4), so the paddle has to reach back TOWARD the
+        // table center (+X for the left flipper, -X for the right one) -
+        // using the same sign for both (the previous bug) pointed one of
+        // the two paddles the wrong way.
+        double reachSign = flipper.side() == Flipper.Side.LEFT ? 1.0 : -1.0;
+        meta.setTranslation(new Vec(reachSign * PADDLE_SCALE.x() / 2.0, 0, 0));
         meta.setTransformationInterpolationDuration(INTERPOLATION_TICKS);
         applyRotation(restAngleDeg, meta);
         entity.setInstance(instance, pivot).join();
