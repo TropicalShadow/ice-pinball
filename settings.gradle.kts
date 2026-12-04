@@ -1,3 +1,3 @@
-rootProject.name = "minestom-template"
+rootProject.name = "ice-pinball"
 
 includeBuild("build-logic")

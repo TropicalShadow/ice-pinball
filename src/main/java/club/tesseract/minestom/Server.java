@@ -4,6 +4,7 @@ import club.tesseract.minestom.environment.Environment;
 import club.tesseract.minestom.environment.SharedConstants;
 import club.tesseract.minestom.module.Module;
 import club.tesseract.minestom.module.ModuleHolder;
+import club.tesseract.minestom.module.impl.PinballModule;
 import club.tesseract.minestom.module.impl.SparkModule;
 import club.tesseract.minestom.utils.entity.player.MinestomPlayer;
 import club.tesseract.minestom.utils.permission.DefaultPermissionHolder;
@@ -28,6 +29,7 @@ public final class Server implements ModuleHolder {
     public void onStart() {
 
         register(new SparkModule(this));
+        register(new PinballModule(this));
 
         MinestomPlayer.register(DefaultPermissionHolder::new);
         minecraftServer.start("0.0.0.0", 25565);

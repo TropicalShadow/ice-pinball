@@ -4,8 +4,8 @@ plugins {
     application
 }
 
-group = "club.tesseract.minestom"
-version = "1.0.0"
+group = "club.tesseract.pinball"
+version = "0.1.0"
 
 repositories {
     mavenCentral()

@@ -1,0 +1,106 @@
+package club.tesseract.minestom.pinball;
+
+import net.minestom.server.coordinate.Pos;
+import net.minestom.server.coordinate.Vec;
+import net.minestom.server.instance.InstanceContainer;
+import net.minestom.server.instance.block.Block;
+
+import java.util.List;
+
+/**
+ * Static geometry & tuning for the Ice Pinball table.
+ * <p>
+ * The table lives on a flat plane: X is "left/right" (lane width), Z is
+ * "up/down the table" (0 = top/plunger lane, {@link #DRAIN_Z} = bottom/drain).
+ * There is no real gravity on the ball - instead a constant velocity bias
+ * is added towards +Z every tick ("gravity towards goal"), per the design:
+ * nothing stops on its own, only collisions (walls/bumpers/flippers) and
+ * that constant pull change its momentum.
+ */
+public final class PinballTable {
+
+    private PinballTable() {}
+
+    // --- World placement ---
+    public static final int ORIGIN_X = 0;
+    public static final int ORIGIN_Y = 40;
+    public static final int ORIGIN_Z = 0;
+
+    // --- Lane bounds (simulation space, relative to origin) ---
+    public static final double MIN_X = -5.5;
+    public static final double MAX_X = 5.5;
+    public static final double TOP_Z = 1.0;     // plunger / launch lane
+    public static final double DRAIN_Z = 21.0;  // crossing this = drained
+
+    public static final double BALL_Y = ORIGIN_Y + 1.5;
+
+    // --- Physics tuning ---
+    public static final double GOAL_GRAVITY = 0.016;   // added to vz every tick
+    public static final double MAX_SPEED = 0.9;         // per-tick speed clamp
+    public static final double WALL_RESTITUTION = 0.96; // energy kept on wall bounce
+    public static final double BUMPER_BOOST = 1.35;      // speed multiplier on bumper hit
+    public static final double PLUNGER_LAUNCH_VZ = -0.75; // strong shove up-table
+
+    public static final double FLIPPER_LAUNCH_SPEED = 0.95;
+    public static final long FLIPPER_ACTIVE_MS = 180;
+    public static final long FLIPPER_COOLDOWN_MS = 320;
+
+    public static final int STARTING_LIVES = 3;
+
+    public static List<Bumper> bumpers() {
+        return List.of(
+                new Bumper(-2.5, 7, 1.1, 100),
+                new Bumper(2.5, 7, 1.1, 100),
+                new Bumper(0, 10.5, 1.3, 250),
+                new Bumper(-3.2, 14, 1.0, 150),
+                new Bumper(3.2, 14, 1.0, 150)
+        );
+    }
+
+    public static Flipper leftFlipper() {
+        return new Flipper(Flipper.Side.LEFT, -2.6, DRAIN_Z - 2.0, 2.4, 1.4,
+                new Vec(0.55, 0, -PinballTable.FLIPPER_LAUNCH_SPEED));
+    }
+
+    public static Flipper rightFlipper() {
+        return new Flipper(Flipper.Side.RIGHT, 2.6, DRAIN_Z - 2.0, 2.4, 1.4,
+                new Vec(-0.55, 0, -PinballTable.FLIPPER_LAUNCH_SPEED));
+    }
+
+    // --- Flipper paddle visuals: hinge position + rest/active swing angle ---
+    public static final float LEFT_FLIPPER_REST_YAW = -35f;
+    public static final float LEFT_FLIPPER_ACTIVE_YAW = 35f;
+    public static final float RIGHT_FLIPPER_REST_YAW = 35f;
+    public static final float RIGHT_FLIPPER_ACTIVE_YAW = -35f;
+
+    public static Pos leftFlipperPivot() {
+        return worldPos(-4.0, DRAIN_Z - 2.0);
+    }
+
+    public static Pos rightFlipperPivot() {
+        return worldPos(4.0, DRAIN_Z - 2.0);
+    }
+
+    public static Pos plungerSpawn() {
+        return worldPos(0, TOP_Z);
+    }
+
+    public static Pos worldPos(double x, double z) {
+        return new Pos(ORIGIN_X + x, BALL_Y, ORIGIN_Z + z);
+    }
+
+    /** Builds the (purely visual) flat ice table the simulation runs above. */
+    public static void generate(InstanceContainer instance) {
+        instance.setGenerator(unit -> {
+            var start = unit.absoluteStart();
+            var size = unit.size();
+            for (int x = 0; x < size.blockX(); x++) {
+                for (int z = 0; z < size.blockZ(); z++) {
+                    unit.modifier().setBlock(start.add(x, -1, z), Block.PACKED_ICE);
+                    unit.modifier().setBlock(start.add(x, 0, z), Block.AIR);
+                }
+            }
+        });
+    }
+
+}
