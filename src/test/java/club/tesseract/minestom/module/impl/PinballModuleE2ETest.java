@@ -98,14 +98,16 @@ class PinballModuleE2ETest {
     }
 
     @Test
-    void connectingPlayerGetsSpectatorCameraAndAFlipperItem(Env env) {
+    void connectingPlayerGetsLockedCameraAndAFlipperItem(Env env) {
         PinballModule module = new PinballModule(NOOP_HOLDER);
         module.initialise();
 
         Player player = env.createPlayer(env.createFlatInstance(), new Pos(0, 42, 0));
         connect(env, module, player);
 
-        assertEquals(GameMode.SPECTATOR, player.getGameMode());
+        // Adventure, not spectator - spectator's free-fly/noclip camera
+        // fights the rig and x-rays the table (see CameraRig.attach).
+        assertEquals(GameMode.ADVENTURE, player.getGameMode());
         assertNotNull(player.getVehicle(), "player should be riding the camera rig");
         assertEquals(Material.STICK, player.getItemInMainHand().material());
         assertEquals(1, module.activeCameraRigCount());

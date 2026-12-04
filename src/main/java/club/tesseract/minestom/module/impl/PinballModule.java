@@ -80,6 +80,11 @@ public class PinballModule extends Module {
             // PinballGame.addPlayer's javadoc).
             table.onPlayerReady(player);
 
+            // Chunks only actually load (and get their light computed)
+            // once a player is placed in the instance - relight now so
+            // the table isn't pitch black for them.
+            PinballTable.relight(table.instance());
+
             Entity rig = CameraRig.spawn(table.instance(), CAMERA_POS);
             cameraRigs.put(player.getUuid(), rig);
             CameraRig.attach(player, rig);

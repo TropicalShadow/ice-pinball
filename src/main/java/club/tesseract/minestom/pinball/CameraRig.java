@@ -36,8 +36,16 @@ public final class CameraRig {
         return rig;
     }
 
+    /**
+     * Mounts {@code player} as a passenger of the rig so the camera is
+     * fully server-controlled while they're riding it. Deliberately
+     * ADVENTURE, not SPECTATOR - spectator mode has its own free-fly/
+     * noclip camera semantics that fight the rig and gives an x-ray view
+     * of the table; adventure mode has no such override, so the mount is
+     * the only thing moving the player's view.
+     */
     public static void attach(Player player, Entity rig) {
-        player.setGameMode(GameMode.SPECTATOR);
+        player.setGameMode(GameMode.ADVENTURE);
         rig.addPassenger(player);
     }
 

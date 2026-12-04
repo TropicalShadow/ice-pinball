@@ -2,7 +2,9 @@ package club.tesseract.minestom.pinball;
 
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.coordinate.Vec;
+import net.minestom.server.instance.Instance;
 import net.minestom.server.instance.InstanceContainer;
+import net.minestom.server.instance.LightingChunk;
 import net.minestom.server.instance.block.Block;
 
 import java.util.List;
@@ -99,6 +101,12 @@ public final class PinballTable {
 
     /** Builds the (purely visual) flat ice table the simulation runs above. */
     public static void generate(InstanceContainer instance) {
+        // Real light computation (proper sky/block light propagation,
+        // relight()-able) instead of the default DynamicChunk, which
+        // doesn't track light at all - without this the table is pitch
+        // black for players since nothing emits light.
+        instance.setChunkSupplier(LightingChunk::new);
+
         int floorY = ORIGIN_Y - 1;
         int airY = ORIGIN_Y;
         instance.setGenerator(unit -> {
@@ -113,6 +121,16 @@ public final class PinballTable {
                 }
             }
         });
+    }
+
+    /**
+     * Forces a full relight of every currently-loaded chunk in the
+     * instance - call once chunks around the table are actually loaded
+     * (e.g. from PlayerSpawnEvent), since a bare generate() call alone
+     * doesn't compute light for chunks that load lazily afterwards.
+     */
+    public static void relight(Instance instance) {
+        LightingChunk.relight(instance, instance.getChunks());
     }
 
 }
