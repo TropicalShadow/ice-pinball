@@ -43,6 +43,24 @@ java -jar build/libs/ice-pinball-0.1.0.jar
 
 Connect with an offline-mode 1.21.x client to `localhost:25565`.
 
+## Deployed instance
+
+Live on the agones-k3s cluster (10.10.10.20), deployed via ArgoCD
+(`ice-pinball` Application, syncing `k8s/base` from this repo's `main`
+branch - push to `main` and it redeploys automatically):
+
+- **Connect:** Java Edition client → `10.10.10.20:30565`
+- Image: `10.10.10.20:5000/ice-pinball/server:latest` (built from the
+  `Dockerfile` here; rebuild/push manually after a jar change, ArgoCD only
+  tracks the k8s manifests, not the image build).
+- The cluster's Bedrock fleet (bedwars/bridge/duels/lobby/skywars),
+  matchmaker and open-match were scaled to 0 / auto-sync disabled to free
+  resources for this. Re-enabling them later needs: restore
+  `spec.syncPolicy.automated` on the `bedrockmgn-root`, `bedrockmgn`,
+  `matchmaker` and `open-match` ArgoCD Applications (their fleet
+  autoscalers were deleted too and will need recreating from the
+  BedrockMGN repo).
+
 ## Known gaps / next steps (good use of remaining jam time)
 
 - No visible walls/flipper models built yet — the simulation runs on numeric
