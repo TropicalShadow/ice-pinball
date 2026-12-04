@@ -48,6 +48,10 @@ java {
     targetCompatibility = JavaVersion.VERSION_25
 }
 
+application {
+    mainClass.set("club.tesseract.minestom.EntryPoint")
+}
+
 tasks{
 
     shadowJar{
