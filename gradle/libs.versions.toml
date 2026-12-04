@@ -11,11 +11,15 @@ h2database = "2.5.252"
 minestom-utils = "0.2.4"
 spark = "1.10-SNAPSHOT"
 bytesocks-java-client = "1.0-SNAPSHOT"
+junit = "5.13.4"
 
 [libraries]
 # Common
 lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
 minestom = { module = "net.minestom:minestom", version.ref = "minestom" }
+minestom-testing = { module = "net.minestom:testing", version.ref = "minestom" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 jansi = { module = "org.fusesource.jansi:jansi", version.ref = "jansi" }
 luckperms = { module = "dev.lu15:luckperms-minestom", version.ref = "luckperms" }

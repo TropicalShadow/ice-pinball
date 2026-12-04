@@ -45,6 +45,15 @@ public class PinballModule extends Module {
         super(holder);
     }
 
+    /** Package-visible for tests; drives real event dispatch without a network client. */
+    TableManager tableManager() {
+        return tableManager;
+    }
+
+    int activeCameraRigCount() {
+        return cameraRigs.size();
+    }
+
     @Override
     public void initialise() {
         tableManager = new TableManager(MinecraftServer.getInstanceManager());

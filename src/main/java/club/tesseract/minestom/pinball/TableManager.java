@@ -1,8 +1,10 @@
 package club.tesseract.minestom.pinball;
 
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.Player;
 import net.minestom.server.instance.InstanceContainer;
 import net.minestom.server.instance.InstanceManager;
+import net.minestom.server.utils.time.TimeUnit;
 
 import java.util.List;
 import java.util.Map;
@@ -56,8 +58,25 @@ public class TableManager {
         if (empty) {
             table.stop();
             tables.remove(table);
-            instanceManager.unregisterInstance(table.instance());
+            // The disconnecting player can still be technically registered
+            // in the instance at the point PlayerDisconnectEvent listeners
+            // run (the engine removes them from it around the same time) -
+            // unregistering synchronously here can throw "instance has
+            // players inside". Poll for a few ticks instead of assuming a
+            // fixed ordering; give up (and leak the empty instance rather
+            // than crash) if it somehow never clears.
+            pollUntilUnregistered(table.instance(), 0);
         }
+    }
+
+    private void pollUntilUnregistered(net.minestom.server.instance.Instance instance, int attempt) {
+        if (!instance.getPlayers().isEmpty()) {
+            if (attempt >= 20) return; // give up rather than retry forever
+            MinecraftServer.getSchedulerManager().buildTask(() -> pollUntilUnregistered(instance, attempt + 1))
+                    .delay(1, TimeUnit.SERVER_TICK).schedule();
+            return;
+        }
+        instanceManager.unregisterInstance(instance);
     }
 
     public PinballGame tableOf(Player player) {

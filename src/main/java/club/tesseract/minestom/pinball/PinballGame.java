@@ -50,6 +50,16 @@ public class PinballGame {
         return instance;
     }
 
+    /** Package-visible for tests. */
+    int score() {
+        return score;
+    }
+
+    /** Package-visible for tests. */
+    int lives() {
+        return lives;
+    }
+
     public List<Bumper> bumpers() {
         return bumpers;
     }
@@ -193,6 +203,7 @@ public class PinballGame {
     private void spawnBall() {
         ball = new Ball();
         ball.setInstance(instance, PinballTable.plungerSpawn()).join();
+        ball.placeAt(0, PinballTable.PLUNGER_SPAWN_Z);
         ball.launchFromPlunger();
     }
 }

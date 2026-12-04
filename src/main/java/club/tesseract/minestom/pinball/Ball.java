@@ -1,7 +1,6 @@
 package club.tesseract.minestom.pinball;
 
 import club.tesseract.minestom.utils.entity.NoPhysicsEntity;
-import net.minestom.server.coordinate.Pos;
 import net.minestom.server.coordinate.Vec;
 import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.metadata.display.BlockDisplayMeta;
@@ -12,16 +11,31 @@ import net.minestom.server.instance.block.Block;
  * physics driven entirely by us. Nothing ever decays its velocity on its
  * own - only {@link PinballTable#GOAL_GRAVITY} (constant pull towards the
  * drain) and collisions (walls / bumpers / flippers) change it.
+ * <p>
+ * Authoritative position is kept in {@link #localX}/{@link #localZ}
+ * fields, NOT re-derived from {@code getPosition()} each tick:
+ * {@code Entity#teleport} is asynchronous, so re-reading the entity's
+ * position on the very next tick can observe a stale (pre-teleport) value
+ * and silently desync the simulation from what players see.
  */
 public class Ball extends NoPhysicsEntity {
 
     private double vx;
     private double vz;
+    private double localX;
+    private double localZ;
 
     public Ball() {
         super(EntityType.BLOCK_DISPLAY);
         BlockDisplayMeta meta = (BlockDisplayMeta) getEntityMeta();
         meta.setBlockState(Block.ICE);
+    }
+
+    /** Places the ball at the given table-local coordinates (see {@link PinballTable}). */
+    public void placeAt(double localX, double localZ) {
+        this.localX = localX;
+        this.localZ = localZ;
+        teleport(PinballTable.worldPos(localX, localZ));
     }
 
     public void launchFromPlunger() {
@@ -35,6 +49,14 @@ public class Ball extends NoPhysicsEntity {
 
     public double vz() {
         return vz;
+    }
+
+    public double localX() {
+        return localX;
+    }
+
+    public double localZ() {
+        return localZ;
     }
 
     public void setVelocity2D(double vx, double vz) {
@@ -57,39 +79,35 @@ public class Ball extends NoPhysicsEntity {
             vz *= scale;
         }
 
-        Pos pos = getPosition();
-        double localX = pos.x() - PinballTable.ORIGIN_X;
-        double localZ = pos.z() - PinballTable.ORIGIN_Z;
-
-        localX += vx;
-        localZ += vz;
+        double newX = localX + vx;
+        double newZ = localZ + vz;
 
         // Side walls - reflect X, lose a little energy.
-        if (localX < PinballTable.MIN_X) {
-            localX = PinballTable.MIN_X;
+        if (newX < PinballTable.MIN_X) {
+            newX = PinballTable.MIN_X;
             vx = -vx * PinballTable.WALL_RESTITUTION;
-        } else if (localX > PinballTable.MAX_X) {
-            localX = PinballTable.MAX_X;
+        } else if (newX > PinballTable.MAX_X) {
+            newX = PinballTable.MAX_X;
             vx = -vx * PinballTable.WALL_RESTITUTION;
         }
 
         // Top wall (plunger lane ceiling) - reflect Z.
-        if (localZ < PinballTable.TOP_Z) {
-            localZ = PinballTable.TOP_Z;
+        if (newZ < PinballTable.TOP_Z) {
+            newZ = PinballTable.TOP_Z;
             vz = -vz * PinballTable.WALL_RESTITUTION;
         }
 
         for (Bumper bumper : game.bumpers()) {
-            double dx = localX - bumper.x();
-            double dz = localZ - bumper.z();
+            double dx = newX - bumper.x();
+            double dz = newZ - bumper.z();
             double dist = Math.hypot(dx, dz);
             if (dist < bumper.radius() && dist > 1.0e-6) {
                 double nx = dx / dist;
                 double nz = dz / dist;
                 // Push the ball back out to the bumper's edge.
                 double overlap = bumper.radius() - dist;
-                localX += nx * overlap;
-                localZ += nz * overlap;
+                newX += nx * overlap;
+                newZ += nz * overlap;
                 // Reflect velocity about the bumper normal and boost it.
                 double dot = vx * nx + vz * nz;
                 vx = (vx - 2 * dot * nx) * PinballTable.BUMPER_BOOST;
@@ -101,13 +119,16 @@ public class Ball extends NoPhysicsEntity {
 
         long now = System.currentTimeMillis();
         for (Flipper flipper : game.flippers()) {
-            if (flipper.isActive(now) && flipper.contains(localX, localZ)) {
+            if (flipper.isActive(now) && flipper.contains(newX, newZ)) {
                 Vec launch = flipper.launchVector();
                 vx = launch.x();
                 vz = launch.z();
                 game.onFlip(flipper);
             }
         }
+
+        localX = newX;
+        localZ = newZ;
 
         if (localZ > PinballTable.DRAIN_Z) {
             return true;

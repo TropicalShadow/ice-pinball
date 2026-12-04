@@ -40,6 +40,10 @@ dependencies {
     implementation(libs.hikari)
     implementation(libs.h2database) // Replace with database provider of your choice
     /* End of Luckperms */
+
+    testImplementation(libs.minestom.testing)
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 java {
@@ -53,6 +57,11 @@ application {
 }
 
 tasks{
+
+    test {
+        useJUnitPlatform()
+        systemProperty("minestom.inside-test", "true")
+    }
 
     shadowJar{
         archiveClassifier.set("")

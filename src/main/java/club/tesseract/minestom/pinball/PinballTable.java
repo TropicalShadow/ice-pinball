@@ -32,6 +32,14 @@ public final class PinballTable {
     public static final double TOP_Z = 1.0;     // plunger / launch lane
     public static final double DRAIN_Z = 21.0;  // crossing this = drained
 
+    /**
+     * The ball starts a few blocks below the top wall, not pinned right on
+     * it - otherwise the plunger's "strong shove up-table" just slams the
+     * ball into the top wall on tick one instead of actually travelling
+     * up the lane first.
+     */
+    public static final double PLUNGER_SPAWN_Z = TOP_Z + 3.0;
+
     public static final double BALL_Y = ORIGIN_Y + 1.5;
 
     // --- Physics tuning ---
@@ -82,7 +90,7 @@ public final class PinballTable {
     }
 
     public static Pos plungerSpawn() {
-        return worldPos(0, TOP_Z);
+        return worldPos(0, PLUNGER_SPAWN_Z);
     }
 
     public static Pos worldPos(double x, double z) {
