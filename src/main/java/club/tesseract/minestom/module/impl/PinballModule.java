@@ -6,6 +6,7 @@ import club.tesseract.minestom.pinball.CameraRig;
 import club.tesseract.minestom.pinball.Flipper;
 import club.tesseract.minestom.pinball.PinballGame;
 import club.tesseract.minestom.pinball.PinballTable;
+import club.tesseract.minestom.pinball.TableManager;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Entity;
@@ -14,9 +15,8 @@ import net.minestom.server.event.GlobalEventHandler;
 import net.minestom.server.event.player.AsyncPlayerConfigurationEvent;
 import net.minestom.server.event.player.PlayerDisconnectEvent;
 import net.minestom.server.event.player.PlayerHandAnimationEvent;
+import net.minestom.server.event.player.PlayerSpawnEvent;
 import net.minestom.server.event.player.PlayerUseItemEvent;
-import net.minestom.server.instance.InstanceContainer;
-import net.minestom.server.instance.InstanceManager;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 
@@ -25,19 +25,20 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Wires the Ice Pinball game into the server: creates the table instance,
- * spawns players into a fixed spectator camera above it, and binds
- * left/right click to the left/right flippers.
+ * Wires Ice Pinball into the server: a {@link TableManager} seats each
+ * connecting player at a table with a free flipper slot (spinning up a new
+ * table/instance if every existing one is full, capacity 2 per table),
+ * then locks their camera to a fixed rig above that table and binds
+ * left/right click to whichever flipper they own on it.
  */
 public class PinballModule extends Module {
 
-    /** Where the player's camera rig sits & looks from, above the whole table. */
+    /** Camera offset above the table, looking straight down. */
     private static final Pos CAMERA_POS = PinballTable.worldPos(0, PinballTable.DRAIN_Z / 2.0)
             .add(0, 14, 0)
-            .withView(90f, 0f); // pitch straight down
+            .withView(90f, 0f);
 
-    private InstanceContainer instance;
-    private PinballGame game;
+    private TableManager tableManager;
     private final Map<UUID, Entity> cameraRigs = new HashMap<>();
 
     public PinballModule(ModuleHolder holder) {
@@ -46,48 +47,39 @@ public class PinballModule extends Module {
 
     @Override
     public void initialise() {
-        InstanceManager instanceManager = MinecraftServer.getInstanceManager();
-        instance = instanceManager.createInstanceContainer();
-        PinballTable.generate(instance);
-
-        game = new PinballGame(instance);
-        game.start();
+        tableManager = new TableManager(MinecraftServer.getInstanceManager());
 
         GlobalEventHandler events = MinecraftServer.getGlobalEventHandler();
 
         events.addListener(AsyncPlayerConfigurationEvent.class, event -> {
             Player player = event.getPlayer();
-            event.setSpawningInstance(instance);
+            PinballGame table = tableManager.join(player);
+            event.setSpawningInstance(table.instance());
             player.setRespawnPoint(CAMERA_POS);
         });
 
-        events.addListener(net.minestom.server.event.player.PlayerSpawnEvent.class, event -> {
+        events.addListener(PlayerSpawnEvent.class, event -> {
             Player player = event.getPlayer();
-            if (player.getInstance() != instance) return;
+            PinballGame table = tableManager.tableOf(player);
+            if (table == null || player.getInstance() != table.instance()) return;
 
             // Give a dummy item so right-click reliably fires PlayerUseItemEvent.
             player.setItemInMainHand(ItemStack.of(Material.STICK));
 
-            Entity rig = CameraRig.spawn(instance, CAMERA_POS);
+            Entity rig = CameraRig.spawn(table.instance(), CAMERA_POS);
             cameraRigs.put(player.getUuid(), rig);
             CameraRig.attach(player, rig);
-
-            game.addPlayer(player);
         });
 
-        events.addListener(PlayerHandAnimationEvent.class, event -> {
-            // Left click / hand swing -> left flipper.
-            game.triggerFlipper(Flipper.Side.LEFT);
-        });
+        events.addListener(PlayerHandAnimationEvent.class, event ->
+                routeClick(event.getPlayer(), Flipper.Side.LEFT));
 
-        events.addListener(PlayerUseItemEvent.class, event -> {
-            // Right click with item in hand -> right flipper.
-            game.triggerFlipper(Flipper.Side.RIGHT);
-        });
+        events.addListener(PlayerUseItemEvent.class, event ->
+                routeClick(event.getPlayer(), Flipper.Side.RIGHT));
 
         events.addListener(PlayerDisconnectEvent.class, event -> {
             Player player = event.getPlayer();
-            game.removePlayer(player);
+            tableManager.leave(player);
             Entity rig = cameraRigs.remove(player.getUuid());
             if (rig != null) {
                 rig.remove();
@@ -95,10 +87,17 @@ public class PinballModule extends Module {
         });
     }
 
+    private void routeClick(Player player, Flipper.Side side) {
+        PinballGame table = tableManager.tableOf(player);
+        if (table != null) {
+            table.onPlayerClick(player, side);
+        }
+    }
+
     @Override
     public void close() {
-        if (game != null) {
-            game.stop();
+        if (tableManager != null) {
+            tableManager.shutdown();
         }
         cameraRigs.values().forEach(Entity::remove);
         cameraRigs.clear();

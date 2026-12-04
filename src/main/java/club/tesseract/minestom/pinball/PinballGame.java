@@ -9,22 +9,30 @@ import net.minestom.server.scoreboard.Sidebar;
 import net.minestom.server.timer.Task;
 import net.minestom.server.utils.time.TimeUnit;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Orchestrates a single Ice Pinball table: score, lives, the live ball and
- * the per-player sidebar. One {@code PinballGame} = one table/instance.
+ * Orchestrates a single Ice Pinball table: score, lives, the live ball, the
+ * per-player sidebar, and which of the (up to 2) connected players owns
+ * which flipper.
+ * <p>
+ * Ownership: the first player to join owns BOTH flippers (full solo
+ * control). When a second, distinct player joins, the right flipper is
+ * handed to them, splitting control into co-op. If either player leaves,
+ * the remaining one is promoted back to owning both flippers.
  */
 public class PinballGame {
 
     private final Instance instance;
     private final List<Bumper> bumpers = PinballTable.bumpers();
     private final List<Flipper> flippers = List.of(PinballTable.leftFlipper(), PinballTable.rightFlipper());
-    private final List<FlipperVisual> flipperVisuals = new java.util.ArrayList<>();
-    private final CopyOnWriteArrayList<Player> players = new CopyOnWriteArrayList<>();
+    private final List<FlipperVisual> flipperVisuals = new ArrayList<>();
 
     private final Sidebar sidebar = new Sidebar(Component.text("Ice Pinball", NamedTextColor.AQUA));
+
+    private Player leftOwner;
+    private Player rightOwner;
 
     private Ball ball;
     private int score = 0;
@@ -38,6 +46,10 @@ public class PinballGame {
         sidebar.createLine(new Sidebar.ScoreboardLine("lives", Component.text("Lives: " + lives), 1));
     }
 
+    public Instance instance() {
+        return instance;
+    }
+
     public List<Bumper> bumpers() {
         return bumpers;
     }
@@ -46,14 +58,49 @@ public class PinballGame {
         return flippers;
     }
 
-    public void addPlayer(Player player) {
-        players.add(player);
-        sidebar.addViewer(player);
+    /** True once 2 distinct players already own a table - a 3rd can't join here. */
+    public boolean isFull() {
+        return leftOwner != null && rightOwner != null && leftOwner != rightOwner;
     }
 
-    public void removePlayer(Player player) {
-        players.remove(player);
+    public boolean isEmpty() {
+        return leftOwner == null;
+    }
+
+    /**
+     * Adds a player to this table, assigning flipper ownership. Call only
+     * when {@link #isFull()} is false.
+     */
+    public void addPlayer(Player player) {
+        if (leftOwner == null) {
+            leftOwner = player;
+            rightOwner = player; // solo: full control until someone else joins
+        } else if (rightOwner == leftOwner) {
+            rightOwner = player; // second distinct player takes the right side
+        } else {
+            throw new IllegalStateException("Table is already full");
+        }
+        sidebar.addViewer(player);
+        broadcastOwners();
+    }
+
+    /**
+     * Removes a player from this table. If the other slot still holds a
+     * different player, they're promoted back to owning both flippers.
+     * Returns true if the table is now empty (both slots cleared).
+     */
+    public boolean removePlayer(Player player) {
         sidebar.removeViewer(player);
+        if (player == leftOwner && player == rightOwner) {
+            leftOwner = null;
+            rightOwner = null;
+        } else if (player == leftOwner) {
+            leftOwner = rightOwner; // promote remaining player to full control
+        } else if (player == rightOwner) {
+            rightOwner = leftOwner;
+        }
+        broadcastOwners();
+        return isEmpty();
     }
 
     public void start() {
@@ -77,10 +124,24 @@ public class PinballGame {
         if (tickTask != null) tickTask.cancel();
         if (ball != null) ball.remove();
         flipperVisuals.forEach(FlipperVisual::remove);
-        players.forEach(sidebar::removeViewer);
+        if (leftOwner != null) sidebar.removeViewer(leftOwner);
+        if (rightOwner != null && rightOwner != leftOwner) sidebar.removeViewer(rightOwner);
     }
 
-    public void triggerFlipper(Flipper.Side side) {
+    /**
+     * Routes a player's click to their owned flipper, if any.
+     * {@code clickedSide} is LEFT for a left-click (hand swing), RIGHT for a
+     * right-click (use item) - matching which physical button was pressed.
+     */
+    public void onPlayerClick(Player player, Flipper.Side clickedSide) {
+        if (clickedSide == Flipper.Side.LEFT && player == leftOwner) {
+            triggerFlipper(Flipper.Side.LEFT);
+        } else if (clickedSide == Flipper.Side.RIGHT && player == rightOwner) {
+            triggerFlipper(Flipper.Side.RIGHT);
+        }
+    }
+
+    private void triggerFlipper(Flipper.Side side) {
         for (Flipper flipper : flippers) {
             if (flipper.side() == side) {
                 flipper.trigger(System.currentTimeMillis());
@@ -101,6 +162,15 @@ public class PinballGame {
         // Hook for sound/particle juice later.
     }
 
+    private void broadcastOwners() {
+        String leftName = leftOwner != null ? leftOwner.getUsername() : "-";
+        String rightName = rightOwner != null ? rightOwner.getUsername() : "-";
+        Component message = Component.text(
+                "Flippers - left: " + leftName + ", right: " + rightName, NamedTextColor.GRAY);
+        if (leftOwner != null) leftOwner.sendMessage(message);
+        if (rightOwner != null && rightOwner != leftOwner) rightOwner.sendMessage(message);
+    }
+
     private void onDrain() {
         if (ball != null) {
             ball.remove();
@@ -111,8 +181,10 @@ public class PinballGame {
 
         if (lives <= 0) {
             gameOver = true;
-            players.forEach(p -> p.sendMessage(Component.text(
-                    "Game over! Final score: " + score, NamedTextColor.GOLD)));
+            if (leftOwner != null) leftOwner.sendMessage(Component.text(
+                    "Game over! Final score: " + score, NamedTextColor.GOLD));
+            if (rightOwner != null && rightOwner != leftOwner) rightOwner.sendMessage(Component.text(
+                    "Game over! Final score: " + score, NamedTextColor.GOLD));
             return;
         }
         spawnBall();
