@@ -43,7 +43,7 @@ metadata:
   name: ice-pinball
   namespace: ice-pinball
 spec:
-  type: NodePort
+  type: LoadBalancer
   selector:
     app.kubernetes.io/name: ice-pinball
   ports:
@@ -51,4 +51,3 @@ spec:
       port: 25565
       targetPort: 25565
       protocol: TCP
-      nodePort: 30565
