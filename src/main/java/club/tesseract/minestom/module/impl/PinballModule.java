@@ -40,14 +40,11 @@ public class PinballModule extends Module {
             // Pos#withView is (yaw, pitch), not (pitch, yaw) - pitch=90 is
             // straight down (fixed previously). Pitch EXACTLY 90 is also a
             // known gimbal-lock singularity for look-straight-down
-            // cameras: yaw stops defining a horizontal facing direction
-            // and only the camera's roll/up-vector is left, which several
-            // engines (apparently including this one, per live testing)
-            // resolve inconsistently right at that exact angle, flipping
-            // the rendered view upside down. 89f is visually
-            // indistinguishable from fully vertical but keeps yaw
-            // well-defined, avoiding the singularity entirely.
-            .withView(0f, 89f);
+            // cameras (fixed by nudging to 89). yaw=180 (not 0) per a
+            // live client test - the board itself was rendering "wrong
+            // way round" (rotated 180 from the lane's actual layout)
+            // with yaw=0.
+            .withView(180f, 89f);
 
     private TableManager tableManager;
     private final Map<UUID, Entity> cameraRigs = new HashMap<>();

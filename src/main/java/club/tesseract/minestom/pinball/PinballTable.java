@@ -97,8 +97,13 @@ public final class PinballTable {
     // --- Flipper paddle visuals: hinge position + rest/active swing angle ---
     public static final float LEFT_FLIPPER_REST_YAW = -35f;
     public static final float LEFT_FLIPPER_ACTIVE_YAW = 35f;
-    public static final float RIGHT_FLIPPER_REST_YAW = 35f;
-    public static final float RIGHT_FLIPPER_ACTIVE_YAW = -35f;
+    // Right was visually ~180 degrees off from the (correctly mirrored on
+    // paper) 35/-35 values - reported directly from a live client test,
+    // not re-derived from more geometry reasoning this time. Adding 180
+    // flips the paddle to the other end of the same rotation axis without
+    // touching the translation/reach fix (which wasn't reported as wrong).
+    public static final float RIGHT_FLIPPER_REST_YAW = 35f + 180f;
+    public static final float RIGHT_FLIPPER_ACTIVE_YAW = -35f + 180f;
 
     public static Pos leftFlipperPivot() {
         return worldPos(-4.0, DRAIN_Z - 2.0);
