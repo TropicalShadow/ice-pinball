@@ -165,8 +165,17 @@ public final class PinballTable {
                     }
 
                     for (Bumper bumper : bumpers) {
-                        double dx = worldX - bumper.x();
-                        double dz = worldZ - bumper.z();
+                        // Ball.tick()'s collision math compares the ball's
+                        // continuous position against bumper.x()/z()
+                        // directly - the true collision circle is centered
+                        // there. A placed block spans [worldX, worldX+1],
+                        // so its CENTER (worldX+0.5) is what actually sits
+                        // at that circle's radius, not its corner
+                        // (worldX itself) - testing the corner rendered
+                        // the visible bumper shifted half a block off from
+                        // where the ball really bounces.
+                        double dx = (worldX + 0.5) - bumper.x();
+                        double dz = (worldZ + 0.5) - bumper.z();
                         if (Math.hypot(dx, dz) <= bumper.radius()) {
                             for (int h = 0; h < BUMPER_HEIGHT; h++) {
                                 unit.modifier().setBlock(worldX, airY + h, worldZ, Block.SEA_LANTERN);
