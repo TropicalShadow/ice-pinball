@@ -46,27 +46,23 @@ public class FlipperVisual {
         BlockDisplayMeta meta = (BlockDisplayMeta) entity.getEntityMeta();
         meta.setBlockState(flipper.side() == Flipper.Side.LEFT ? Block.RED_CONCRETE : Block.BLUE_CONCRETE);
         meta.setScale(PADDLE_SCALE);
-        // Per Mojang's own display-entity spec, the model transform is
-        // p' = translation + left_rotation*(scale*(right_rotation*p)),
-        // where the raw block model's own local points p span [0,1] on
-        // each axis (one corner, NOT the center, is the origin). That
-        // means the corner p=(0,0,0) ALWAYS maps to exactly
-        // (entityPos + translation), regardless of rotation - rotation
-        // only swings the REST of the box around that one fixed corner.
-        // So translation doesn't "center" anything; it picks which
-        // corner is the hinge. For the paddle to hinge near its pivot and
-        // reach INWARD (toward table center) at rest, the hinge-side
-        // corner needs to be the one near the pivot, with the scaled box
-        // extending toward center from there - and since the box only
-        // ever extends in the model's local +X/+Y/+Z from whichever
-        // corner translation picks, the LEFT and RIGHT flippers need
-        // OPPOSITE translation.x signs to both reach inward from their
-        // mirrored pivots (x=-4 outer-left, x=+4 outer-right) - using the
-        // same translation for both (every previous attempt) is exactly
-        // what kept breaking the mirroring.
-        boolean reachesPositiveX = flipper.side() == Flipper.Side.LEFT;
-        double translateX = reachesPositiveX ? 0 : -PADDLE_SCALE.x();
-        meta.setTranslation(new Vec(translateX, -PADDLE_SCALE.y() / 2.0, -PADDLE_SCALE.z() / 2.0));
+        // The raw block model's local origin is one CORNER, not the
+        // center (see the display-entity transform note in the
+        // minestom-server-development skill) - that corner always maps
+        // to exactly (entityPos + translation), for ANY rotation, and
+        // the rest of the box only ever swings around THAT fixed point.
+        // Leaving translation.x at 0 pins the fixed corner exactly at
+        // the pivot - a genuine, stable hinge point for any rotation
+        // angle, confirmed by hand for both REST and ACTIVE yaw values:
+        // rotating the local +X extent by each side's yaw (with RIGHT's
+        // already offset +180 from LEFT's to flip which way it reaches)
+        // produces perfectly mirrored endpoints about x=0. A PREVIOUS
+        // attempt added an extra side-dependent translateX on top of
+        // that already-correct +180 yaw mirroring - double-compensating
+        // for the same mirror twice, which dragged the right paddle's
+        // whole rendered position toward (and past) table center instead
+        // of near its own pivot, as reported from a live screenshot.
+        meta.setTranslation(new Vec(0, -PADDLE_SCALE.y() / 2.0, -PADDLE_SCALE.z() / 2.0));
         meta.setTransformationInterpolationDuration(INTERPOLATION_TICKS);
         applyRotation(restAngleDeg, meta);
         entity.setInstance(instance, pivot).join();
