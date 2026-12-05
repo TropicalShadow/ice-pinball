@@ -123,10 +123,12 @@ public final class PinballTable {
 
     /** Wall height: 2 blocks, bracketing the ball's flight height (airY + 1.5). */
     public static final int WALL_HEIGHT = 2;
-    /** Bumpers render as short glowing posts this tall. */
-    public static final int BUMPER_HEIGHT = 1;
 
-    /** Builds the Ice Pinball table: floor, side/top rail walls, and bumper posts. */
+    /** Builds the Ice Pinball table: floor, side/top rail walls. Bumpers are
+     *  rendered separately as {@link BumperVisual} display entities (see
+     *  {@link PinballGame#start}) - not as placed blocks - so their visuals
+     *  line up exactly with their circular collision check regardless of
+     *  radius, with no block-grid rounding involved. */
     public static void generate(InstanceContainer instance) {
         // Real light computation (proper sky/block light propagation,
         // relight()-able) instead of the default DynamicChunk, which
@@ -143,7 +145,6 @@ public final class PinballTable {
         int wallMaxX = (int) Math.ceil(MAX_X) + 1;
         int wallTopZ = (int) Math.floor(TOP_Z) - 1;
         int wallBottomZ = (int) Math.ceil(DRAIN_Z) + 1; // rails run a bit past the drain too
-        List<Bumper> bumpers = bumpers();
 
         instance.setGenerator(unit -> {
             var start = unit.absoluteStart();
@@ -161,25 +162,6 @@ public final class PinballTable {
                     if (onSideWall || onTopWall) {
                         for (int h = 0; h < WALL_HEIGHT; h++) {
                             unit.modifier().setBlock(worldX, airY + h, worldZ, Block.LIGHT_BLUE_STAINED_GLASS);
-                        }
-                    }
-
-                    for (Bumper bumper : bumpers) {
-                        // Ball.tick()'s collision math compares the ball's
-                        // continuous position against bumper.x()/z()
-                        // directly - the true collision circle is centered
-                        // there. A placed block spans [worldX, worldX+1],
-                        // so its CENTER (worldX+0.5) is what actually sits
-                        // at that circle's radius, not its corner
-                        // (worldX itself) - testing the corner rendered
-                        // the visible bumper shifted half a block off from
-                        // where the ball really bounces.
-                        double dx = (worldX + 0.5) - bumper.x();
-                        double dz = (worldZ + 0.5) - bumper.z();
-                        if (Math.hypot(dx, dz) <= bumper.radius()) {
-                            for (int h = 0; h < BUMPER_HEIGHT; h++) {
-                                unit.modifier().setBlock(worldX, airY + h, worldZ, Block.SEA_LANTERN);
-                            }
                         }
                     }
                 }

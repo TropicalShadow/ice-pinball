@@ -10,7 +10,9 @@ import net.minestom.server.timer.Task;
 import net.minestom.server.utils.time.TimeUnit;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Orchestrates a single Ice Pinball table: score, lives, the live ball, the
@@ -28,6 +30,7 @@ public class PinballGame {
     private final List<Bumper> bumpers = PinballTable.bumpers();
     private final List<Flipper> flippers = List.of(PinballTable.leftFlipper(), PinballTable.rightFlipper());
     private final List<FlipperVisual> flipperVisuals = new ArrayList<>();
+    private final Map<Bumper, BumperVisual> bumperVisuals = new HashMap<>();
 
     private final Sidebar sidebar = new Sidebar(Component.text("Ice Pinball", NamedTextColor.AQUA));
 
@@ -140,8 +143,16 @@ public class PinballGame {
                 PinballTable.RIGHT_FLIPPER_REST_YAW, PinballTable.RIGHT_FLIPPER_ACTIVE_YAW));
         flipperVisuals.forEach(v -> v.spawn(instance));
 
+        for (Bumper bumper : bumpers) {
+            BumperVisual visual = new BumperVisual(bumper);
+            visual.spawn(instance);
+            bumperVisuals.put(bumper, visual);
+        }
+
         tickTask = MinecraftServer.getSchedulerManager().buildTask(() -> {
-            flipperVisuals.forEach(v -> v.tick(System.currentTimeMillis()));
+            long now = System.currentTimeMillis();
+            flipperVisuals.forEach(v -> v.tick(now));
+            bumperVisuals.values().forEach(v -> v.tick(now));
             if (gameOver) return;
             // Copy to avoid mutating balls while iterating it below.
             List<Ball> drained = new ArrayList<>();
@@ -157,6 +168,7 @@ public class PinballGame {
         balls.forEach(Ball::remove);
         balls.clear();
         flipperVisuals.forEach(FlipperVisual::remove);
+        bumperVisuals.values().forEach(BumperVisual::remove);
         if (leftOwner != null) sidebar.removeViewer(leftOwner);
         if (rightOwner != null && rightOwner != leftOwner) sidebar.removeViewer(rightOwner);
     }
@@ -188,7 +200,8 @@ public class PinballGame {
     }
 
     void onBumperHit(Bumper bumper) {
-        // Hook for sound/particle juice later.
+        BumperVisual visual = bumperVisuals.get(bumper);
+        if (visual != null) visual.flash(System.currentTimeMillis());
     }
 
     void onFlip(Flipper flipper) {
