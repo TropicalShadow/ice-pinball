@@ -46,17 +46,19 @@ public class FlipperVisual {
         BlockDisplayMeta meta = (BlockDisplayMeta) entity.getEntityMeta();
         meta.setBlockState(flipper.side() == Flipper.Side.LEFT ? Block.RED_CONCRETE : Block.BLUE_CONCRETE);
         meta.setScale(PADDLE_SCALE);
-        // Shift the unit cube so it extends outward from the pivot (its
-        // local origin) along its LONG axis (X, 2.6 wide) instead of being
-        // centered on it - that's what makes rotating "about the pivot"
-        // look like a flipper swing, not a spin in place. The direction
-        // must mirror by side: each pivot sits at the OUTER wall (left at
-        // x=-4, right at x=+4), so the paddle has to reach back TOWARD the
-        // table center (+X for the left flipper, -X for the right one) -
-        // using the same sign for both (the previous bug) pointed one of
-        // the two paddles the wrong way.
-        double reachSign = flipper.side() == Flipper.Side.LEFT ? 1.0 : -1.0;
-        meta.setTranslation(new Vec(reachSign * PADDLE_SCALE.x() / 2.0, 0, 0));
+        // No translation: Minecraft's display-entity transform applies
+        // translation in WORLD space AFTER rotation (translation +
+        // left_rotation * scale * point), so a fixed translation offset
+        // does NOT rotate along with the model the way "shift before
+        // rotating, like a hinge" would need - it only shifts the
+        // already-rotated paddle by a constant vector. That previous
+        // attempt (shifting by a sign that mirrored per side) still
+        // didn't produce a correctly mirrored result for exactly that
+        // reason. Centering the paddle directly on its own pivot instead
+        // is symmetric by construction: since both pivots (x=-4/+4) and
+        // both rotation angle sets are already mirrored about x=0, a
+        // centered paddle is GUARANTEED to look mirrored correctly too -
+        // no more guessing about transform order.
         meta.setTransformationInterpolationDuration(INTERPOLATION_TICKS);
         applyRotation(restAngleDeg, meta);
         entity.setInstance(instance, pivot).join();
