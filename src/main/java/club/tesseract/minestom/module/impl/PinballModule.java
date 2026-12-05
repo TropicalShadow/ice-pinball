@@ -36,7 +36,11 @@ public class PinballModule extends Module {
     /** Camera offset above the table, looking straight down. */
     private static final Pos CAMERA_POS = PinballTable.worldPos(0, PinballTable.DRAIN_Z / 2.0)
             .add(0, 14, 0)
-            .withView(90f, 0f);
+            // Pos#withView is (yaw, pitch), not (pitch, yaw) - pitch=90 is
+            // straight down. The previous withView(90f, 0f) actually set
+            // yaw=90/pitch=0 (looking horizontally, just rotated), which is
+            // why the rig wasn't facing down at all.
+            .withView(0f, 90f);
 
     private TableManager tableManager;
     private final Map<UUID, Entity> cameraRigs = new HashMap<>();
