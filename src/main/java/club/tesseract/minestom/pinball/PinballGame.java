@@ -38,6 +38,8 @@ public class PinballGame {
     private Player rightOwner;
 
     private final List<Ball> balls = new ArrayList<>();
+    /** The one ball sitting on the plunger, waiting for the player to launch it - null once launched. */
+    private Ball pendingBall;
     private int score = 0;
     private int lives = PinballTable.STARTING_LIVES;
     private Task tickTask;
@@ -135,7 +137,10 @@ public class PinballGame {
     }
 
     public void start() {
-        spawnBall(PinballTable.PLUNGER_LAUNCH_VZ);
+        // Places the first ball on the plunger WITHOUT launching it - the
+        // player has to actually hold+release jump/sneak to send it into
+        // play, same as a real spring plunger.
+        pendingBall = placeNewBall();
 
         flipperVisuals.add(new FlipperVisual(flippers.get(0), PinballTable.leftFlipperPivot(),
                 PinballTable.LEFT_FLIPPER_REST_YAW, PinballTable.LEFT_FLIPPER_ACTIVE_YAW));
@@ -167,6 +172,7 @@ public class PinballGame {
         if (tickTask != null) tickTask.cancel();
         balls.forEach(Ball::remove);
         balls.clear();
+        pendingBall = null;
         flipperVisuals.forEach(FlipperVisual::remove);
         bumperVisuals.values().forEach(BumperVisual::remove);
         if (leftOwner != null) sidebar.removeViewer(leftOwner);
@@ -217,7 +223,7 @@ public class PinballGame {
         if (rightOwner != null && rightOwner != leftOwner) rightOwner.sendMessage(message);
     }
 
-    private void onDrain(List<Ball> drained) {
+    void onDrain(List<Ball> drained) {
         for (Ball b : drained) {
             b.remove();
             balls.remove(b);
@@ -234,20 +240,27 @@ public class PinballGame {
         if (lives <= 0) {
             gameOver = true;
             if (leftOwner != null) leftOwner.sendMessage(Component.text(
-                    "Game over! Final score: " + score, NamedTextColor.GOLD));
+                    "Game over! Final score: " + score + " - hold jump/sneak to play again", NamedTextColor.GOLD));
             if (rightOwner != null && rightOwner != leftOwner) rightOwner.sendMessage(Component.text(
-                    "Game over! Final score: " + score, NamedTextColor.GOLD));
+                    "Game over! Final score: " + score + " - hold jump/sneak to play again", NamedTextColor.GOLD));
             return;
         }
-        spawnBall(PinballTable.PLUNGER_LAUNCH_VZ);
+        // Wait for the player to launch it rather than auto-firing - same
+        // as the very first ball in start().
+        pendingBall = placeNewBall();
     }
 
-    private void spawnBall(double launchVz) {
+    private Ball placeNewBall() {
         Ball ball = new Ball();
         ball.setInstance(instance, PinballTable.plungerSpawn()).join();
         ball.placeAt(0, PinballTable.PLUNGER_SPAWN_Z);
-        ball.launchFromPlunger(launchVz);
         balls.add(ball);
+        return ball;
+    }
+
+    private void spawnBall(double launchVz) {
+        Ball ball = placeNewBall();
+        ball.launchFromPlunger(launchVz);
     }
 
     /** Call when a player starts holding jump/sneak - begins charging the manual plunger. */
@@ -270,7 +283,7 @@ public class PinballGame {
         long heldMs = nowMs - plungerChargeStartMs;
         plungerChargeStartMs = 0;
 
-        if (gameOver || balls.size() >= PinballTable.MAX_BALLS_IN_PLAY) return;
+        if (gameOver) return;
 
         long clampedMs = Math.max(PinballTable.PLUNGER_MIN_HOLD_MS,
                 Math.min(heldMs, PinballTable.PLUNGER_MAX_HOLD_MS));
@@ -279,11 +292,48 @@ public class PinballGame {
         double vz = PinballTable.PLUNGER_CHARGED_VZ_MIN
                 + t * (PinballTable.PLUNGER_CHARGED_VZ_MAX - PinballTable.PLUNGER_CHARGED_VZ_MIN);
 
+        // A ball is already sitting on the plunger (the very first ball,
+        // or the one placed after a drain) - launch THAT one instead of
+        // adding a new one. Multiball only kicks in once it's already in
+        // play and the player charges again.
+        if (pendingBall != null) {
+            pendingBall.launchFromPlunger(vz);
+            pendingBall = null;
+            return;
+        }
+
+        if (balls.size() >= PinballTable.MAX_BALLS_IN_PLAY) return;
         spawnBall(vz);
+    }
+
+    /**
+     * Resets score/lives/balls and places a fresh waiting ball on the
+     * plunger - called once the player charges/releases the plunger again
+     * after a game-over. No-op if the game isn't actually over.
+     */
+    public void restart() {
+        if (!gameOver) return;
+        gameOver = false;
+        score = 0;
+        lives = PinballTable.STARTING_LIVES;
+        sidebar.updateLineContent("score", Component.text("Score: 0"));
+        sidebar.updateLineContent("lives", Component.text("Lives: " + lives));
+        balls.forEach(Ball::remove);
+        balls.clear();
+        pendingBall = placeNewBall();
+    }
+
+    public boolean isGameOver() {
+        return gameOver;
     }
 
     /** Package-visible for tests. */
     int ballsInPlay() {
         return balls.size();
+    }
+
+    /** Package-visible for tests. */
+    List<Ball> balls() {
+        return balls;
     }
 }

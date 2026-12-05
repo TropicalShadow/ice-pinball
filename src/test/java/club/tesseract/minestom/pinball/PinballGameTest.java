@@ -129,13 +129,20 @@ class PinballGameTest {
     void releasingPlungerAddsAMultiballWithoutRemovingTheExistingOne(Env env) {
         Instance instance = env.createFlatInstance();
         PinballGame game = new PinballGame(instance);
-        game.start(); // spawns the automatic first ball
+        game.start(); // places the first ball, waiting on the plunger
         assertEquals(1, game.ballsInPlay());
 
         long now = System.currentTimeMillis();
+        // The first release just launches the waiting starter ball - it
+        // doesn't add a second one.
         game.startChargingPlunger(now);
-        game.releasePlunger(now + 500); // half-second hold -> a real extra ball
+        game.releasePlunger(now + 500);
+        assertEquals(1, game.ballsInPlay(), "the first release launches the waiting ball, not adds one");
 
+        // A second charge/release, now that nothing's waiting, is a
+        // genuine multiball add.
+        game.startChargingPlunger(now + 1000);
+        game.releasePlunger(now + 1500);
         assertEquals(2, game.ballsInPlay(), "multiball: the charged launch should ADD a ball, not replace one");
         game.stop();
     }
@@ -166,6 +173,61 @@ class PinballGameTest {
 
         game.releasePlunger(System.currentTimeMillis()); // never called startChargingPlunger
         assertEquals(1, game.ballsInPlay(), "a release with no matching charge shouldn't launch anything");
+        game.stop();
+    }
+
+    @Test
+    void newlyPlacedBallDoesNotMoveUntilLaunched(Env env) {
+        Instance instance = env.createFlatInstance();
+        PinballGame game = new PinballGame(instance);
+        game.start();
+
+        Ball ball = game.balls().get(0);
+        assertTrue(ball.isWaitingForLaunch(), "the starter ball should sit waiting, not auto-launch");
+        double startZ = ball.localZ();
+
+        env.tick(); // run the real scheduled tick task once
+        assertEquals(startZ, ball.localZ(), 1e-9, "a waiting ball shouldn't move before being launched");
+
+        long now = System.currentTimeMillis();
+        game.startChargingPlunger(now);
+        game.releasePlunger(now + 500);
+        assertFalse(ball.isWaitingForLaunch(), "releasing the plunger should launch the waiting ball");
+
+        game.stop();
+    }
+
+    @Test
+    void gameOverThenRestartResetsScoreLivesAndPlacesWaitingBall(Env env) {
+        Instance instance = env.createFlatInstance();
+        PinballGame game = new PinballGame(instance);
+        game.start();
+        assertFalse(game.isGameOver());
+
+        // Drain STARTING_LIVES balls in a row to trigger game over. Each
+        // ball is teleported right next to the drain and given a strong
+        // push straight into it; call onDrain() directly instead of
+        // relying on the scheduled tick task's exact timing (not
+        // guaranteed to run on any particular number of env.tick() calls).
+        for (int life = 0; life < PinballTable.STARTING_LIVES; life++) {
+            Ball ball = game.balls().get(0);
+            ball.placeAt(0, PinballTable.DRAIN_Z - 0.5);
+            ball.launchFromPlunger(1.0);
+            boolean drained = ball.tick(game);
+            assertTrue(drained, "ball should have crossed the drain line this tick");
+            game.onDrain(java.util.List.of(ball));
+        }
+
+        assertTrue(game.isGameOver(), "should be game over after losing every life");
+        assertEquals(0, game.ballsInPlay(), "no ball should be waiting while the game is over");
+
+        game.restart();
+
+        assertFalse(game.isGameOver());
+        assertEquals(PinballTable.STARTING_LIVES, game.lives());
+        assertEquals(0, game.score());
+        assertEquals(1, game.ballsInPlay(), "restart should place a fresh waiting ball");
+
         game.stop();
     }
 

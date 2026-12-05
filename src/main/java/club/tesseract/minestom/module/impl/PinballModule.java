@@ -116,7 +116,11 @@ public class PinballModule extends Module {
                 table.startChargingPlunger(now);
             }
             if (event.hasReleasedJumpKey() || event.hasReleasedShiftKey()) {
-                table.releasePlunger(now);
+                if (table.isGameOver()) {
+                    table.restart();
+                } else {
+                    table.releasePlunger(now);
+                }
             }
         });
 

@@ -29,6 +29,13 @@ public class Ball extends NoPhysicsEntity {
     private double vz;
     private double localX;
     private double localZ;
+    /**
+     * True from placement until {@link #launchFromPlunger} is called - a
+     * waiting ball sits still (no gravity, no movement, can't drain) so a
+     * freshly spawned/respawned ball doesn't silently auto-launch before
+     * the player actually presses the plunger key.
+     */
+    private boolean waitingForLaunch = true;
 
     public Ball() {
         super(EntityType.BLOCK_DISPLAY);
@@ -70,6 +77,11 @@ public class Ball extends NoPhysicsEntity {
         // random nudge breaks that symmetry on every launch.
         this.vx = ThreadLocalRandom.current().nextDouble(-0.08, 0.08);
         this.vz = vz;
+        this.waitingForLaunch = false;
+    }
+
+    public boolean isWaitingForLaunch() {
+        return waitingForLaunch;
     }
 
     public double vx() {
@@ -91,6 +103,10 @@ public class Ball extends NoPhysicsEntity {
     public void setVelocity2D(double vx, double vz) {
         this.vx = vx;
         this.vz = vz;
+        // Explicitly setting velocity (used directly by physics tests
+        // that skip the plunger entirely) is as clear a signal as
+        // launchFromPlunger that the ball is meant to be in motion now.
+        this.waitingForLaunch = false;
     }
 
     /**
@@ -99,6 +115,8 @@ public class Ball extends NoPhysicsEntity {
      * into the drain this tick.
      */
     public boolean tick(PinballGame game) {
+        if (waitingForLaunch) return false; // sitting on the plunger, untouched until launched
+
         vz += PinballTable.GOAL_GRAVITY;
 
         double speed = Math.hypot(vx, vz);
