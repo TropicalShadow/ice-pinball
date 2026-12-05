@@ -46,19 +46,27 @@ public class FlipperVisual {
         BlockDisplayMeta meta = (BlockDisplayMeta) entity.getEntityMeta();
         meta.setBlockState(flipper.side() == Flipper.Side.LEFT ? Block.RED_CONCRETE : Block.BLUE_CONCRETE);
         meta.setScale(PADDLE_SCALE);
-        // No translation: Minecraft's display-entity transform applies
-        // translation in WORLD space AFTER rotation (translation +
-        // left_rotation * scale * point), so a fixed translation offset
-        // does NOT rotate along with the model the way "shift before
-        // rotating, like a hinge" would need - it only shifts the
-        // already-rotated paddle by a constant vector. That previous
-        // attempt (shifting by a sign that mirrored per side) still
-        // didn't produce a correctly mirrored result for exactly that
-        // reason. Centering the paddle directly on its own pivot instead
-        // is symmetric by construction: since both pivots (x=-4/+4) and
-        // both rotation angle sets are already mirrored about x=0, a
-        // centered paddle is GUARANTEED to look mirrored correctly too -
-        // no more guessing about transform order.
+        // Per Mojang's own display-entity spec, the model transform is
+        // p' = translation + left_rotation*(scale*(right_rotation*p)),
+        // where the raw block model's own local points p span [0,1] on
+        // each axis (one corner, NOT the center, is the origin). That
+        // means the corner p=(0,0,0) ALWAYS maps to exactly
+        // (entityPos + translation), regardless of rotation - rotation
+        // only swings the REST of the box around that one fixed corner.
+        // So translation doesn't "center" anything; it picks which
+        // corner is the hinge. For the paddle to hinge near its pivot and
+        // reach INWARD (toward table center) at rest, the hinge-side
+        // corner needs to be the one near the pivot, with the scaled box
+        // extending toward center from there - and since the box only
+        // ever extends in the model's local +X/+Y/+Z from whichever
+        // corner translation picks, the LEFT and RIGHT flippers need
+        // OPPOSITE translation.x signs to both reach inward from their
+        // mirrored pivots (x=-4 outer-left, x=+4 outer-right) - using the
+        // same translation for both (every previous attempt) is exactly
+        // what kept breaking the mirroring.
+        boolean reachesPositiveX = flipper.side() == Flipper.Side.LEFT;
+        double translateX = reachesPositiveX ? 0 : -PADDLE_SCALE.x();
+        meta.setTranslation(new Vec(translateX, -PADDLE_SCALE.y() / 2.0, -PADDLE_SCALE.z() / 2.0));
         meta.setTransformationInterpolationDuration(INTERPOLATION_TICKS);
         applyRotation(restAngleDeg, meta);
         entity.setInstance(instance, pivot).join();

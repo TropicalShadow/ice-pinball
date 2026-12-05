@@ -34,14 +34,20 @@ import java.util.UUID;
  */
 public class PinballModule extends Module {
 
-    /** Camera offset above the table, looking straight down. */
+    /** Camera offset above the table, looking almost straight down. */
     private static final Pos CAMERA_POS = PinballTable.worldPos(0, PinballTable.DRAIN_Z / 2.0)
             .add(0, 14, 0)
             // Pos#withView is (yaw, pitch), not (pitch, yaw) - pitch=90 is
-            // straight down. The previous withView(90f, 0f) actually set
-            // yaw=90/pitch=0 (looking horizontally, just rotated), which is
-            // why the rig wasn't facing down at all.
-            .withView(0f, 90f);
+            // straight down (fixed previously). Pitch EXACTLY 90 is also a
+            // known gimbal-lock singularity for look-straight-down
+            // cameras: yaw stops defining a horizontal facing direction
+            // and only the camera's roll/up-vector is left, which several
+            // engines (apparently including this one, per live testing)
+            // resolve inconsistently right at that exact angle, flipping
+            // the rendered view upside down. 89f is visually
+            // indistinguishable from fully vertical but keeps yaw
+            // well-defined, avoiding the singularity entirely.
+            .withView(0f, 89f);
 
     private TableManager tableManager;
     private final Map<UUID, Entity> cameraRigs = new HashMap<>();
