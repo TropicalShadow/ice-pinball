@@ -108,9 +108,12 @@ class PinballModuleE2ETest {
         // Adventure, not spectator - spectator's free-fly/noclip camera
         // fights the rig and x-rays the table (see CameraRig.attach).
         assertEquals(GameMode.ADVENTURE, player.getGameMode());
-        assertNotNull(player.getVehicle(), "player should be riding the camera rig");
-        assertEquals(Material.STICK, player.getItemInMainHand().material());
+        // CameraRig.attach uses Player.spectate(Entity), a packet-level
+        // camera lock with no vehicle/passenger relationship to assert on -
+        // the camera rig actually having been created and tracked is the
+        // observable proxy for "the player is locked onto it".
         assertEquals(1, module.activeCameraRigCount());
+        assertEquals(Material.STICK, player.getItemInMainHand().material());
 
         module.close();
     }

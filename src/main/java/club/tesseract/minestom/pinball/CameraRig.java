@@ -1,6 +1,7 @@
 package club.tesseract.minestom.pinball;
 
 import net.minestom.server.coordinate.Pos;
+import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.GameMode;
 import net.minestom.server.entity.Player;
@@ -9,18 +10,18 @@ import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 
-import net.minestom.server.entity.Entity;
-
 /**
- * Locks a spectating player's camera to a fixed point by riding them on an
- * invisible {@code item_display} entity. The camera angle is entirely
- * server-controlled (position/rotation of the rig entity) - the player has
- * no WASD/look control while mounted, which is exactly what a pinball
- * machine's single fixed viewing angle needs.
+ * Locks a spectating player's camera to a fixed point via
+ * {@link Player#spectate(Entity)} - a packet-level "render my view from
+ * this entity's eyes" camera lock, independent of gamemode and passenger/
+ * vehicle relationships. The camera angle is entirely server-controlled
+ * (position/rotation of the rig entity) - the player has no WASD/look
+ * control while spectating it, which is exactly what a pinball machine's
+ * single fixed viewing angle needs.
  * <p>
  * A second rig (different position/rotation) can be added later for an
- * alternate camera angle if time allows - swapping a player's vehicle is
- * all that's required.
+ * alternate camera angle if time allows - calling {@code spectate} on a
+ * different rig entity is all that's required.
  */
 public final class CameraRig {
 
@@ -37,23 +38,18 @@ public final class CameraRig {
     }
 
     /**
-     * Mounts {@code player} as a passenger of the rig so the camera is
-     * fully server-controlled while they're riding it. Deliberately
+     * Locks {@code player}'s camera to {@code rig}'s eyes. Deliberately
      * ADVENTURE, not SPECTATOR - spectator mode has its own free-fly/
-     * noclip camera semantics that fight the rig and gives an x-ray view
-     * of the table; adventure mode has no such override, so the mount is
-     * the only thing moving the player's view.
+     * noclip camera semantics that fight the locked view and gives an
+     * x-ray view of the table; adventure mode has no such override.
      */
     public static void attach(Player player, Entity rig) {
         player.setGameMode(GameMode.ADVENTURE);
-        rig.addPassenger(player);
+        player.spectate(rig);
     }
 
     public static void detach(Player player) {
-        Entity vehicle = player.getVehicle();
-        if (vehicle != null) {
-            vehicle.removePassenger(player);
-        }
+        player.stopSpectating();
         player.setGameMode(GameMode.ADVENTURE);
     }
 }
