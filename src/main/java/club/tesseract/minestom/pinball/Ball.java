@@ -51,7 +51,17 @@ public class Ball extends NoPhysicsEntity {
         teleport(PinballTable.worldPos(localX, localZ));
     }
 
+    /** Launches with a fixed default power - used for the automatic ball that respawns after a drain. */
     public void launchFromPlunger() {
+        launchFromPlunger(PinballTable.PLUNGER_LAUNCH_VZ);
+    }
+
+    /**
+     * Launches with a caller-chosen power (negative = up-table), for the
+     * manual hold-to-charge plunger - longer holds should pass a stronger
+     * (more negative) {@code vz}.
+     */
+    public void launchFromPlunger(double vz) {
         // A perfectly zero vx, combined with the dead-center bumper at
         // x=0, is a stable degenerate case: every bounce off that bumper
         // (and the top wall) stays exactly symmetric, so vx never leaves
@@ -59,7 +69,7 @@ public class Ball extends NoPhysicsEntity {
         // forever instead of ever spreading across the table. A tiny
         // random nudge breaks that symmetry on every launch.
         this.vx = ThreadLocalRandom.current().nextDouble(-0.08, 0.08);
-        this.vz = PinballTable.PLUNGER_LAUNCH_VZ;
+        this.vz = vz;
     }
 
     public double vx() {

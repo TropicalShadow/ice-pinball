@@ -125,6 +125,50 @@ class PinballGameTest {
         assertEquals(350, game.score());
     }
 
+    @Test
+    void releasingPlungerAddsAMultiballWithoutRemovingTheExistingOne(Env env) {
+        Instance instance = env.createFlatInstance();
+        PinballGame game = new PinballGame(instance);
+        game.start(); // spawns the automatic first ball
+        assertEquals(1, game.ballsInPlay());
+
+        long now = System.currentTimeMillis();
+        game.startChargingPlunger(now);
+        game.releasePlunger(now + 500); // half-second hold -> a real extra ball
+
+        assertEquals(2, game.ballsInPlay(), "multiball: the charged launch should ADD a ball, not replace one");
+        game.stop();
+    }
+
+    @Test
+    void plungerChargeCapsAtMaxBallsInPlay(Env env) {
+        Instance instance = env.createFlatInstance();
+        PinballGame game = new PinballGame(instance);
+        game.start();
+
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < PinballTable.MAX_BALLS_IN_PLAY + 3; i++) {
+            game.startChargingPlunger(now);
+            game.releasePlunger(now + 500);
+        }
+
+        assertEquals(PinballTable.MAX_BALLS_IN_PLAY, game.ballsInPlay(),
+                "shouldn't be able to pile up more balls than the cap");
+        game.stop();
+    }
+
+    @Test
+    void releasingWithoutHavingChargedDoesNothing(Env env) {
+        Instance instance = env.createFlatInstance();
+        PinballGame game = new PinballGame(instance);
+        game.start();
+        assertEquals(1, game.ballsInPlay());
+
+        game.releasePlunger(System.currentTimeMillis()); // never called startChargingPlunger
+        assertEquals(1, game.ballsInPlay(), "a release with no matching charge shouldn't launch anything");
+        game.stop();
+    }
+
     private static Flipper leftFlipper(PinballGame game) {
         return game.flippers().stream().filter(f -> f.side() == Flipper.Side.LEFT).findFirst().orElseThrow();
     }

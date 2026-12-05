@@ -49,7 +49,24 @@ public final class PinballTable {
     public static final double MAX_SPEED = 0.9;         // per-tick speed clamp
     public static final double WALL_RESTITUTION = 0.96; // energy kept on wall bounce
     public static final double BUMPER_BOOST = 1.35;      // speed multiplier on bumper hit
-    public static final double PLUNGER_LAUNCH_VZ = -0.75; // strong shove up-table
+    public static final double PLUNGER_LAUNCH_VZ = -0.75; // strong shove up-table (auto-respawn ball)
+
+    // --- Spring-charge plunger (manual launch via holding jump/sneak) ---
+    /** A tap launches at (roughly) this power - same floor as a real spring barely pulled. */
+    public static final double PLUNGER_CHARGED_VZ_MIN = -0.4;
+    /**
+     * A fully-held charge launches at this power - stays under
+     * {@link #MAX_SPEED} on purpose, since the per-tick speed clamp would
+     * otherwise flatten any charge beyond 0.9 to the exact same speed,
+     * erasing the "longer hold = harder push" feel entirely.
+     */
+    public static final double PLUNGER_CHARGED_VZ_MAX = -0.85;
+    /** Below this hold, the charge doesn't even reach the minimum launch power. */
+    public static final long PLUNGER_MIN_HOLD_MS = 80;
+    /** Holding longer than this doesn't add any more power - fully charged. */
+    public static final long PLUNGER_MAX_HOLD_MS = 1500;
+    /** Caps simultaneous balls so multiball doesn't turn into unmanageable clutter. */
+    public static final int MAX_BALLS_IN_PLAY = 4;
 
     public static final double FLIPPER_LAUNCH_SPEED = 0.95;
     public static final long FLIPPER_ACTIVE_MS = 180;

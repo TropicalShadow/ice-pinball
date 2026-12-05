@@ -15,6 +15,7 @@ import net.minestom.server.event.GlobalEventHandler;
 import net.minestom.server.event.player.AsyncPlayerConfigurationEvent;
 import net.minestom.server.event.player.PlayerDisconnectEvent;
 import net.minestom.server.event.player.PlayerHandAnimationEvent;
+import net.minestom.server.event.player.PlayerInputEvent;
 import net.minestom.server.event.player.PlayerSpawnEvent;
 import net.minestom.server.event.player.PlayerUseItemEvent;
 import net.minestom.server.item.ItemStack;
@@ -99,6 +100,22 @@ public class PinballModule extends Module {
 
         events.addListener(PlayerUseItemEvent.class, event ->
                 routeClick(event.getPlayer(), Flipper.Side.RIGHT));
+
+        events.addListener(PlayerInputEvent.class, event -> {
+            PinballGame table = tableManager.tableOf(event.getPlayer());
+            if (table == null) return;
+            long now = System.currentTimeMillis();
+            // Either jump or sneak charges/releases the same plunger -
+            // whichever's comfortable to hold. hasPressed.../hasReleased...
+            // fire exactly once on the tick the key state actually changes,
+            // so this won't re-trigger every tick while held.
+            if (event.hasPressedJumpKey() || event.hasPressedShiftKey()) {
+                table.startChargingPlunger(now);
+            }
+            if (event.hasReleasedJumpKey() || event.hasReleasedShiftKey()) {
+                table.releasePlunger(now);
+            }
+        });
 
         events.addListener(PlayerDisconnectEvent.class, event -> {
             Player player = event.getPlayer();

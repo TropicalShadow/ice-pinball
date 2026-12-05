@@ -34,11 +34,14 @@ public class PinballGame {
     private Player leftOwner;
     private Player rightOwner;
 
-    private Ball ball;
+    private final List<Ball> balls = new ArrayList<>();
     private int score = 0;
     private int lives = PinballTable.STARTING_LIVES;
     private Task tickTask;
     private boolean gameOver = false;
+
+    /** Set while any player is holding jump/sneak to charge the manual plunger; 0 = not charging. */
+    private long plungerChargeStartMs = 0;
 
     public PinballGame(Instance instance) {
         this.instance = instance;
@@ -129,7 +132,7 @@ public class PinballGame {
     }
 
     public void start() {
-        spawnBall();
+        spawnBall(PinballTable.PLUNGER_LAUNCH_VZ);
 
         flipperVisuals.add(new FlipperVisual(flippers.get(0), PinballTable.leftFlipperPivot(),
                 PinballTable.LEFT_FLIPPER_REST_YAW, PinballTable.LEFT_FLIPPER_ACTIVE_YAW));
@@ -139,15 +142,20 @@ public class PinballGame {
 
         tickTask = MinecraftServer.getSchedulerManager().buildTask(() -> {
             flipperVisuals.forEach(v -> v.tick(System.currentTimeMillis()));
-            if (ball == null || gameOver) return;
-            boolean drained = ball.tick(this);
-            if (drained) onDrain();
+            if (gameOver) return;
+            // Copy to avoid mutating balls while iterating it below.
+            List<Ball> drained = new ArrayList<>();
+            for (Ball b : balls) {
+                if (b.tick(this)) drained.add(b);
+            }
+            if (!drained.isEmpty()) onDrain(drained);
         }).repeat(1, TimeUnit.SERVER_TICK).schedule();
     }
 
     public void stop() {
         if (tickTask != null) tickTask.cancel();
-        if (ball != null) ball.remove();
+        balls.forEach(Ball::remove);
+        balls.clear();
         flipperVisuals.forEach(FlipperVisual::remove);
         if (leftOwner != null) sidebar.removeViewer(leftOwner);
         if (rightOwner != null && rightOwner != leftOwner) sidebar.removeViewer(rightOwner);
@@ -196,11 +204,17 @@ public class PinballGame {
         if (rightOwner != null && rightOwner != leftOwner) rightOwner.sendMessage(message);
     }
 
-    private void onDrain() {
-        if (ball != null) {
-            ball.remove();
-            ball = null;
+    private void onDrain(List<Ball> drained) {
+        for (Ball b : drained) {
+            b.remove();
+            balls.remove(b);
         }
+
+        // Only lose a life once every ball is gone - with multiball, other
+        // balls staying in play should cover for one that drains early,
+        // same as real multiball pinball.
+        if (!balls.isEmpty()) return;
+
         lives -= 1;
         sidebar.updateLineContent("lives", Component.text("Lives: " + Math.max(lives, 0)));
 
@@ -212,13 +226,51 @@ public class PinballGame {
                     "Game over! Final score: " + score, NamedTextColor.GOLD));
             return;
         }
-        spawnBall();
+        spawnBall(PinballTable.PLUNGER_LAUNCH_VZ);
     }
 
-    private void spawnBall() {
-        ball = new Ball();
+    private void spawnBall(double launchVz) {
+        Ball ball = new Ball();
         ball.setInstance(instance, PinballTable.plungerSpawn()).join();
         ball.placeAt(0, PinballTable.PLUNGER_SPAWN_Z);
-        ball.launchFromPlunger();
+        ball.launchFromPlunger(launchVz);
+        balls.add(ball);
+    }
+
+    /** Call when a player starts holding jump/sneak - begins charging the manual plunger. */
+    public void startChargingPlunger(long nowMs) {
+        if (plungerChargeStartMs == 0) {
+            plungerChargeStartMs = nowMs;
+        }
+    }
+
+    /**
+     * Call when a player releases jump/sneak - launches a brand new ball
+     * (multiball, added to whatever's already in play) with power scaled
+     * by how long the key was held, like pulling a real plunger spring
+     * further back for a harder shove. No-ops if nothing was charging, the
+     * game's over, or {@link PinballTable#MAX_BALLS_IN_PLAY} is already
+     * reached.
+     */
+    public void releasePlunger(long nowMs) {
+        if (plungerChargeStartMs == 0) return;
+        long heldMs = nowMs - plungerChargeStartMs;
+        plungerChargeStartMs = 0;
+
+        if (gameOver || balls.size() >= PinballTable.MAX_BALLS_IN_PLAY) return;
+
+        long clampedMs = Math.max(PinballTable.PLUNGER_MIN_HOLD_MS,
+                Math.min(heldMs, PinballTable.PLUNGER_MAX_HOLD_MS));
+        double t = (clampedMs - PinballTable.PLUNGER_MIN_HOLD_MS)
+                / (double) (PinballTable.PLUNGER_MAX_HOLD_MS - PinballTable.PLUNGER_MIN_HOLD_MS);
+        double vz = PinballTable.PLUNGER_CHARGED_VZ_MIN
+                + t * (PinballTable.PLUNGER_CHARGED_VZ_MAX - PinballTable.PLUNGER_CHARGED_VZ_MIN);
+
+        spawnBall(vz);
+    }
+
+    /** Package-visible for tests. */
+    int ballsInPlay() {
+        return balls.size();
     }
 }
