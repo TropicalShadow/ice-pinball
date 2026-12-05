@@ -44,6 +44,13 @@ public class PinballGame {
     private int lives = PinballTable.STARTING_LIVES;
     private Task tickTask;
     private boolean gameOver = false;
+    /**
+     * True only between {@link #start} and {@link #stop} - guards every
+     * ball-spawning path (plunger release, restart) so a stray/late input
+     * can't place a ball into a table whose tick loop isn't actually
+     * running to ever move, score, or drain it again.
+     */
+    private boolean running = false;
 
     /** Set while any player is holding jump/sneak to charge the manual plunger; 0 = not charging. */
     private long plungerChargeStartMs = 0;
@@ -137,6 +144,7 @@ public class PinballGame {
     }
 
     public void start() {
+        running = true;
         // Places the first ball on the plunger WITHOUT launching it - the
         // player has to actually hold+release jump/sneak to send it into
         // play, same as a real spring plunger.
@@ -169,6 +177,7 @@ public class PinballGame {
     }
 
     public void stop() {
+        running = false;
         if (tickTask != null) tickTask.cancel();
         balls.forEach(Ball::remove);
         balls.clear();
@@ -245,6 +254,7 @@ public class PinballGame {
                     "Game over! Final score: " + score + " - hold jump/sneak to play again", NamedTextColor.GOLD));
             return;
         }
+        if (!running) return; // defensive: table was stopped mid-tick, don't spawn into a dead game
         // Wait for the player to launch it rather than auto-firing - same
         // as the very first ball in start().
         pendingBall = placeNewBall();
@@ -253,7 +263,7 @@ public class PinballGame {
     private Ball placeNewBall() {
         Ball ball = new Ball();
         ball.setInstance(instance, PinballTable.plungerSpawn()).join();
-        ball.placeAt(0, PinballTable.PLUNGER_SPAWN_Z);
+        ball.placeAt(PinballTable.PLUNGER_LANE_X, PinballTable.PLUNGER_SPAWN_Z);
         balls.add(ball);
         return ball;
     }
@@ -279,6 +289,7 @@ public class PinballGame {
      * reached.
      */
     public void releasePlunger(long nowMs) {
+        if (!running) return; // no active game - nothing should be spawning balls
         if (plungerChargeStartMs == 0) return;
         long heldMs = nowMs - plungerChargeStartMs;
         plungerChargeStartMs = 0;
@@ -312,7 +323,7 @@ public class PinballGame {
      * after a game-over. No-op if the game isn't actually over.
      */
     public void restart() {
-        if (!gameOver) return;
+        if (!running || !gameOver) return;
         gameOver = false;
         score = 0;
         lives = PinballTable.STARTING_LIVES;

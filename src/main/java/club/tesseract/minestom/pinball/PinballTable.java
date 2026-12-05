@@ -40,7 +40,16 @@ public final class PinballTable {
      * ball into the top wall on tick one instead of actually travelling
      * up the lane first.
      */
-    public static final double PLUNGER_SPAWN_Z = TOP_Z + 3.0;
+    public static final double PLUNGER_SPAWN_Z = DRAIN_Z - 1.5; // bottom of the side lane, like a real cabinet
+
+    // --- Side plunger lane (real pinball launches up a narrow channel
+    // along one wall, not from the middle of the table) ---
+    /** Collision boundary between the plunger lane and the main field. */
+    public static final double PLUNGER_LANE_DIVIDER_X = 4.5;
+    /** Center of the lane - where the ball spawns and travels straight up. */
+    public static final double PLUNGER_LANE_X = (PLUNGER_LANE_DIVIDER_X + MAX_X) / 2.0;
+    /** Above this Z the divider ends, letting a launched ball roll off the rail into the field. */
+    public static final double PLUNGER_LANE_GAP_Z = TOP_Z + 3.0;
 
     public static final double BALL_Y = ORIGIN_Y + 1.5;
 
@@ -114,7 +123,7 @@ public final class PinballTable {
     }
 
     public static Pos plungerSpawn() {
-        return worldPos(0, PLUNGER_SPAWN_Z);
+        return worldPos(PLUNGER_LANE_X, PLUNGER_SPAWN_Z);
     }
 
     public static Pos worldPos(double x, double z) {
@@ -145,6 +154,13 @@ public final class PinballTable {
         int wallMaxX = (int) Math.ceil(MAX_X) + 1;
         int wallTopZ = (int) Math.floor(TOP_Z) - 1;
         int wallBottomZ = (int) Math.ceil(DRAIN_Z) + 1; // rails run a bit past the drain too
+        // Plunger lane divider wall: one column, matching the same
+        // "half a block outside the collision bound" convention as the
+        // side/top rails. Runs from the bottom up to (not including) the
+        // gap near the top, where it stops so a launched ball can roll off
+        // the rail into the main field.
+        int dividerWallX = (int) Math.floor(PLUNGER_LANE_DIVIDER_X) + 1;
+        int dividerWallTopZ = (int) Math.floor(PLUNGER_LANE_GAP_Z);
 
         instance.setGenerator(unit -> {
             var start = unit.absoluteStart();
@@ -159,7 +175,9 @@ public final class PinballTable {
                     boolean onSideWall = (worldX == wallMinX || worldX == wallMaxX)
                             && worldZ >= wallTopZ && worldZ <= wallBottomZ;
                     boolean onTopWall = worldZ == wallTopZ && worldX >= wallMinX && worldX <= wallMaxX;
-                    if (onSideWall || onTopWall) {
+                    boolean onDividerWall = worldX == dividerWallX
+                            && worldZ > dividerWallTopZ && worldZ <= wallBottomZ;
+                    if (onSideWall || onTopWall || onDividerWall) {
                         for (int h = 0; h < WALL_HEIGHT; h++) {
                             unit.modifier().setBlock(worldX, airY + h, worldZ, Block.LIGHT_BLUE_STAINED_GLASS);
                         }

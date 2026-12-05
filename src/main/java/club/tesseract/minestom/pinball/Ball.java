@@ -69,13 +69,16 @@ public class Ball extends NoPhysicsEntity {
      * (more negative) {@code vz}.
      */
     public void launchFromPlunger(double vz) {
-        // A perfectly zero vx, combined with the dead-center bumper at
-        // x=0, is a stable degenerate case: every bounce off that bumper
-        // (and the top wall) stays exactly symmetric, so vx never leaves
-        // zero and the ball oscillates straight up/down the Z axis
-        // forever instead of ever spreading across the table. A tiny
-        // random nudge breaks that symmetry on every launch.
-        this.vx = ThreadLocalRandom.current().nextDouble(-0.08, 0.08);
+        // A real plunger lane confines the ball to a narrow channel along
+        // one wall - this gives it a fixed, modest leftward bias (toward
+        // the main field) instead of a random jitter. While the ball is
+        // below PLUNGER_LANE_GAP_Z, the divider collision below keeps
+        // bouncing it back into the lane, so it just rattles gently up the
+        // channel; once it climbs above the gap (divider no longer
+        // blocks), that same residual vx is what actually carries it off
+        // the rail and into the field - without it, the ball would sail
+        // straight up and back down the lane and never reach the table.
+        this.vx = -0.12;
         this.vz = vz;
         this.waitingForLaunch = false;
     }
@@ -142,6 +145,23 @@ public class Ball extends NoPhysicsEntity {
         if (newZ < PinballTable.TOP_Z) {
             newZ = PinballTable.TOP_Z;
             vz = -vz * PinballTable.WALL_RESTITUTION;
+        }
+
+        // Plunger lane divider: a thin internal wall running up the
+        // right-side launch channel, matching a real cabinet's plunger
+        // lane, open only above PLUNGER_LANE_GAP_Z near the top so a
+        // launched ball can roll off the rail into the main field. Which
+        // side of it counts as "crossing" depends on which side the ball
+        // started the tick on (same idea as the MIN_X/MAX_X wall checks
+        // above, just for an internal boundary instead of the table edge).
+        if (newZ < PinballTable.PLUNGER_LANE_GAP_Z) {
+            if (localX >= PinballTable.PLUNGER_LANE_DIVIDER_X && newX < PinballTable.PLUNGER_LANE_DIVIDER_X) {
+                newX = PinballTable.PLUNGER_LANE_DIVIDER_X;
+                vx = -vx * PinballTable.WALL_RESTITUTION;
+            } else if (localX < PinballTable.PLUNGER_LANE_DIVIDER_X && newX >= PinballTable.PLUNGER_LANE_DIVIDER_X) {
+                newX = PinballTable.PLUNGER_LANE_DIVIDER_X;
+                vx = -vx * PinballTable.WALL_RESTITUTION;
+            }
         }
 
         for (Bumper bumper : game.bumpers()) {
